@@ -1,11 +1,9 @@
-# Release to npm on a version tag (DESIGN §8, M12).
-#
-# NOT RUN YET. Publishing is Pawel's decision (DESIGN §9 Q1). Guards that keep this from publishing by accident:
+# Release to npm on a version tag (DESIGN §8, M12). Guards that keep this from publishing by accident:
 #   1. It only runs in pzmarzly/varlink-js (the `if:` on both jobs), never in a fork.
 #   2. The publish job uses the `npm-release` environment, and the verify job fails unless that environment
 #      exists with a "Required reviewers" rule and a deployment branch/tag policy (GitHub would otherwise create it on first use WITHOUT protection
-#      rules). Before the first release, in the repository settings:
-#        - create the `npm-release` environment with "Required reviewers" (Pawel), and limit its deployment
+#      rules). The repository settings it depends on:
+#        - the `npm-release` environment with "Required reviewers" (Pawel), and its deployment
 #          branches and tags to the tag pattern `v*`;
 #        - either add NPM_TOKEN as a secret OF THAT ENVIRONMENT (never a repository secret: `secrets.*` also
 #          resolves repository secrets, which would not need the approval), or set up npm trusted publishing for
@@ -13,8 +11,8 @@
 #   3. The tag must equal "v" + package.json "version", and the tagged commit must be on master; prereleases (a
 #      version with "-") go to the `next` dist-tag, never `latest`.
 #
-# To release (after Pawel's OK): bump "version" in package.json, commit to master, `git tag v<version>`, push the
-# tag, then approve the deployment in the Actions tab.
+# To release: bump "version" in package.json (unless it already is the version to release), commit to master,
+# `git tag v<version>`, push the tag, then approve the deployment in the Actions tab.
 
 name: Release
 

@@ -1,6 +1,7 @@
 # varlink-js v1: rewrite design
 
-Status: **draft for review** (Pawel). Branch `rewrite` in `idaea-bot/varlink-js`.
+Status: **implemented and merged to `master`** (PR #1, from branch `rewrite`). Releases go out through
+`.github/workflows/release.yml` (§8), starting with `1.0.0-alpha.0` on the npm `next` dist-tag.
 Author: OSS Maintainer bot (Idaea), 2026-10-25.
 
 Pawel's brief: *"varlink-js is a good idea (and pluggable design) but bad execution and it's missing a
@@ -8,7 +9,7 @@ lot of features compared to the C version. Create a fork and rewrite the entire 
 change the API."*
 
 This document fixes the goals, the architecture, the public API, the error model, the test strategy,
-packaging and the milestone plan. Section 9 lists the open questions that need a decision from Pawel;
+packaging and the milestone plan. Section 9 lists the open questions that needed a decision from Pawel;
 everything else is decided here, so implementation cards don't have to re-decide it.
 
 ---
@@ -2549,8 +2550,10 @@ nightly (optional).
 
 ## 8. Packaging and tooling
 
-- Package name stays **`varlink-js`**, version **1.0.0-alpha.N** on the fork. Publishing is Pawel's
-  decision (Q1). Nothing is published by the bot.
+- Package name stays **`varlink-js`** (Q1), version **1.0.0-alpha.N** until the first stable release. Releases are
+  published to npm from `release.yml` only (below), on the `next` dist-tag while the version has a prerelease part,
+  and never by hand or by a bot. The first release is `1.0.0-alpha.0`. `varlink-js-native` (`native/`) is `private`
+  and is not published.
 - ESM only, `"type": "module"`, `"engines": {"node": ">=22.12"}` (first 22.x with unflagged `require(esm)`,
   so CJS consumers still work), `"sideEffects": false`, zero runtime dependencies for the core and Node adapter.
   Development needs unflagged type stripping: Node ≥ 22.18 (confirmed in M0: the v22.18.0 release notes,
@@ -2601,10 +2604,12 @@ nightly (optional).
   `NodeJS.Timeout`, `Buffer` or `.unref()` fail to compile there. `test/tooling/lint-boundaries.test.ts` proves the rules fire. (M0 deviation: the design
   said ESLint 9, but 9.x is end-of-life and deprecated on npm since ESLint 10; TypeScript is pinned to 6.0.x
   because typescript-eslint 8 supports `typescript <6.1`, so TS 7 waits for typescript-eslint.)
-- CI (GitHub Actions on the fork): lint + typecheck + tests on Node 22/24/26; Bun and Deno jobs (M10);
+- CI (GitHub Actions): lint + typecheck + tests on Node 22/24/26; Bun and Deno jobs (M10);
   python certification job (M5); systemd interop job (M5); `npm pack` and consumer-fixture import test
-  (ESM + `tsc nodenext`). Release workflow on tag, with npm provenance, gated by a manual approval
-  environment. It exists but is not run without Pawel's OK.
+  (ESM + `tsc nodenext`). Release workflow on a `v*` tag, with npm provenance (trusted publishing or a token of the
+  `npm-release` environment), gated by that environment's required reviewers. Its `verify` job refuses to run unless
+  the environment exists with required reviewers and a deployment policy, the tag equals `v` + the `package.json`
+  version, and the tagged commit is on `master`; the `publish` job publishes the tarball `verify` built and tested.
 - Docs: README rewritten (quick start client/server, codegen, CLI, address table, limits, cancellation
   semantics), `docs/MIGRATION.md` from 0.1.x, TSDoc on the public API.
 
@@ -2616,7 +2621,7 @@ Defaults are what gets built if there's no answer.
 
 | # | Question | Default |
 |---|---|---|
-| Q1 | Publish as `varlink-js@1.0.0` (same npm name, breaking major) once you approve, or under a new name? | Same name, major bump. Nothing published without your OK. |
+| Q1 | Publish as `varlink-js@1.0.0` (same npm name, breaking major) once you approve, or under a new name? | **Resolved: same name, major bump**, starting with `1.0.0-alpha.0` on the `next` dist-tag (`latest` stays on 0.1.x until a stable 1.0.0). Releases need the `npm-release` environment's approval (§8). |
 | Q2 | Wire error for *unexpected* handler exceptions: there's no standard one, and UAPI says calls SHOULD only return errors defined in an interface. Options: (a) a tiny interface the server auto-registers (so it is introspectable), e.g. `io.github.pzmarzly.varlinkjs` with `error InternalError ()`, no details on the wire; (b) reuse systemd's `io.systemd.System` (but we can't fill its `errno` honestly); (c) close the connection (kills unrelated pipelined calls). Interface name is your call. | (a), details only to `onError`. |
 | Q3 | Default `ints` mode: `"number"` (reject unsafe ints) vs `"bigint"`. | `"number"` with rejection. Opt in to `bigint`. |
 | Q4 | `upgrade` flag on a method that doesn't support it: `InvalidParameter{parameter:"upgrade"}` vs `ExpectedUpgrade` vs treat as a plain call. UAPI is silent. | **Resolved in M9: a plain call, as sd-varlink** (systemd 6bd4689f, 263~devel): `varlink_idl_validate_method_call()` (sd-varlink-idl.c:2126-2142) checks only `REQUIRES_MORE` without `more` and `REQUIRES_UPGRADE` without `upgrade`; `varlink_dispatch_method()` sets `PROCESSING_METHOD_UPGRADE` (sd-varlink.c:1339-1342) and calls the callback as usual (1412-1419); a plain `sd_varlink_reply()` is allowed there (`VARLINK_STATE_WANTS_REPLY`, varlink-internal.h:79-83) and leads back to `IDLE_SERVER` (sd-varlink.c:2587, 2647-2657, 1460-1466), errors go out as usual; the client takes any non-error reply as acceptance (965-980); only `sd_varlink_respond_and_upgrade()` checks the call flag (2704-2708), not the IDL. Not copied: no `ExpectedMore` for an upgrade call to a `[Requires 'more' flag]` method (sent only in `VARLINK_PROCESSING_METHOD`, 1386; we send it), and any callback may upgrade (our `ctx.upgrade()` needs the method's upgrade support). Confirmed on the wire by the M9 interop run (§7.4, case c2: `GetInfo` with `upgrade: true`, then a plain call, got two plain replies from sd-varlink of systemd 262.2). |
@@ -2646,7 +2651,7 @@ M ≈ 1, L ≈ 2–3).
 | **M9** | `upgrade`: client + server + CLI `--upgrade`; resolve Q4 | touches `src/core/protocol/`, `src/rpc/`, `src/cli/` | M7, M8 | Interop with `varlinkctl call --upgrade` / `serve` in VM (systemd ≥ 261). **Implemented** (§5.6, §4.14; Q4 resolved; `test/interop/vm/upgrade.sh` run against varlinkctl 262.2 in the UTM VM, 2026-11-15: all 5 cases PASS, §7.4) | S |
 | **M10** | WebSocket + HTTP client transports; Bun and Deno CI; browser smoke test (Playwright optional) | `src/websocket/`, `src/http/`, `.github/workflows/runtimes.yml` | M4 | Tests against a local WebSocket bridge fixture; Bun/Deno green | M |
 | **M11** | `varlink-js-native` (separate package in `native/`): fds (incl. client `fds`/`acceptFds` and CLI `--push-fd`), peer creds, `user.varlink` xattr tagging (`listen`/`server`/`entrypoint`/`client`, best effort), per-UID limits; resolve Q5 | `native/` (+ small touches to `src/rpc/`, `src/cli/` after M9) | M4 (addon), M9 (rpc/CLI integration) | fd passing to/from a systemd service in the VM. **Implemented** (§4.15, §5.1, §5.4, §4.14 `--push-fd=`/`--exec`; Q5 resolved; `test/interop/vm/fds.sh` against varlinkctl 262.2 in the UTM VM, 2026-11-15: a, a2, b, c, c2 PASS on Linux 6.8, and after fix round 1 a, a2, b, c, c2, e PASS on Linux 7.0, §7.4; no systemd 255 service there passes fds, so "to/from a systemd service" is varlinkctl's client side only. Fix round 1 (review-1 + CI on kernels ≥ 6.16): bounded reads, SO_PASSRIGHTS semantics per kernel, per-environment buffers and cleanup hook, opt-in per-UID limit, MSG_CTRUNC tolerated, fd views, §4.15. Fix round 2 (review-2): sd-varlink's default SO_PASSRIGHTS policy (never touched) with strict mode opt-in (`fdPassingInputStrict`), tracked fds closed at environment teardown, a widening peek window, a real worker stress test; fds.sh a, a2, b, c, c2, e, f1 PASS on Linux 7.0, `results-fds-systemd-262-k7.0.log`) | L |
-| **M12** | Docs: README, `docs/MIGRATION.md`, TSDoc, examples (incl. a safe reference server bound to 127.0.0.1, mode 0644), release workflow (not run); open PR `rewrite → master` **inside the fork** for Pawel | `README.md`, `docs/`, `examples/` (except certification), `.github/workflows/release.yml` | M5–M7 (others may follow) | PR open with test evidence | S |
+| **M12** | Docs: README, `docs/MIGRATION.md`, TSDoc, examples (incl. a safe reference server bound to 127.0.0.1, mode 0644), release workflow; open PR `rewrite → master` **inside the fork** for Pawel. **Done**: merged to `master` as PR #1; the workflow is configured for the first release, `1.0.0-alpha.0` | `README.md`, `docs/`, `examples/` (except certification), `.github/workflows/release.yml` | M5–M7 (others may follow) | PR open with test evidence | S |
 
 Critical path: M0 → M1 → M2 → M3 → M4 → (M5 ∥ M6) → M7 → M12. After M4, these can run in parallel because
 they own disjoint files: M5, M6, M8, M10 and M11. M9 waits for M7 and M8 because it touches protocol, rpc

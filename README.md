@@ -5,7 +5,7 @@ runtimes: a client, a server (with `org.varlink.service` built in), an IDL parse
 TypeScript code generator and a `varlink-js` CLI modelled on systemd's `varlinkctl`. Zero runtime dependencies, ESM
 only, Node.js ≥ 22.12 (Bun and Deno run the unit and regression tests in CI; see [Runtimes](#runtimes)).
 
-**Status: `1.0.0-alpha.0`, published to npm under the `next` dist-tag.** This is a rewrite; the 0.1.x API is gone (see
+**Status: `1.0.0`.** This is a rewrite; the 0.1.x API is gone (see
 [docs/MIGRATION.md](docs/MIGRATION.md)). The design, with the reasons behind every rule, is in
 [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -18,11 +18,8 @@ only, Node.js ≥ 22.12 (Bun and Deno run the unit and regression tests in CI; s
 ## Install
 
 ```sh
-npm install varlink-js@next
+npm install varlink-js
 ```
-
-Prereleases are published under the `next` dist-tag only, so a plain `npm install varlink-js` still resolves to the
-old 0.1.x line until the first stable 1.0.0 moves `latest`.
 
 To try unreleased changes, note that `npm install github:…` does not work: npm 12 refuses git dependencies by
 default (`EALLOWGIT`), and with `--allow-git=all` it installs the package without `dist/`, because `dist/` is built by
@@ -33,9 +30,9 @@ release workflow run before the consumer test, `test/fixtures/consumer/run.js`):
 git clone https://github.com/pzmarzly/varlink-js.git
 cd varlink-js
 npm ci        # development needs Node.js >= 22.18 (TypeScript type stripping); users need >= 22.12
-npm pack      # prepack builds dist/ -> varlink-js-1.0.0-alpha.0.tgz
+npm pack      # prepack builds dist/ -> varlink-js-1.0.0.tgz
 cd /path/to/your/project
-npm install /path/to/varlink-js/varlink-js-1.0.0-alpha.0.tgz
+npm install /path/to/varlink-js/varlink-js-1.0.0.tgz
 ```
 
 Entry points (the `exports` map; there are no deep imports):

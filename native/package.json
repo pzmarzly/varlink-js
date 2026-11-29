@@ -1,6 +1,6 @@
 {
   "name": "varlink-js-native",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Optional Node-API addon for varlink-js: fd passing (SCM_RIGHTS), peer credentials, user.varlink xattr (Linux)",
   "license": "MIT",

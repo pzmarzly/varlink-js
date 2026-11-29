@@ -22,7 +22,7 @@ import { align, group, hardline, ifBreak, indent, join, line, print, softline, t
 import { sha256Utf8 } from "./sha256.ts";
 
 /** Version of the generator, written into every header; equals the package version. */
-export const GENERATOR_VERSION: string = "1.0.0-alpha.0";
+export const GENERATOR_VERSION: string = "1.0.0";
 
 /** Options for {@link generate}. */
 export interface GenerateOptions {

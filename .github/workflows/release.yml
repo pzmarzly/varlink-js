@@ -112,8 +112,9 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          tarball="$(ls pkg/varlink-js-*.tgz)"
-          version="${tarball#pkg/varlink-js-}"
+          # The leading ./ matters: npm reads a bare pkg/x.tgz as GitHub shorthand (owner/repo) and runs git.
+          tarball="./$(ls pkg/varlink-js-*.tgz)"
+          version="${tarball#./pkg/varlink-js-}"
           version="${version%.tgz}"
           case "$version" in
             *-*) dist_tag=next ;;

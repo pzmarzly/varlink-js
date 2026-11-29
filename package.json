@@ -1,6 +1,6 @@
 {
   "name": "varlink-js",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0",
   "description": "Varlink (UAPI.20) client, server, IDL tools and CLI for JavaScript runtimes",
   "author": "Pawel Zmarzly <pawo2500@gmail.com>",
   "keywords": [
